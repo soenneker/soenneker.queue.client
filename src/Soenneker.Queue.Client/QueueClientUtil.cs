@@ -40,7 +40,8 @@ public sealed class QueueClientUtil : IQueueClientUtil
         _connectionString = config.GetStringStrict("Azure:Storage:Queue:ConnectionString");
 
         // No closure: method group
-        _queueClientOptions = new AsyncSingleton<QueueClientOptions>(CreateQueueClientOptions);
+        _queueClientOptions = new AsyncSingleton<QueueClientOptions>(this,
+            static (state, token) => ((QueueClientUtil)state).CreateQueueClientOptions(token));
 
         // No closure: method group
         _queueClients = new SingletonDictionary<QueueClient>(CreateQueueClient);

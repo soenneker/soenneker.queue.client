@@ -1,4 +1,5 @@
-﻿using System.Net.Http;
+﻿using System;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure.Core.Pipeline;
@@ -44,7 +45,7 @@ public sealed class QueueClientUtil : IQueueClientUtil
             static (state, token) => ((QueueClientUtil)state).CreateQueueClientOptions(token));
 
         // No closure: method group
-        _queueClients = new SingletonDictionary<QueueClient>(CreateQueueClient);
+        _queueClients = new SingletonDictionary<QueueClient>(CreateQueueClient, StringComparer.OrdinalIgnoreCase);
     }
 
     private async ValueTask<QueueClientOptions> CreateQueueClientOptions(CancellationToken token)
@@ -65,12 +66,13 @@ public sealed class QueueClientUtil : IQueueClientUtil
         QueueClientOptions options = await _queueClientOptions.Get(token)
                                                               .NoSync();
 
+        queueName = queueName.ToLowerInvariantFast();
         var queueClient = new QueueClient(_connectionString, queueName, options);
 
         var response = await queueClient.CreateIfNotExistsAsync(cancellationToken: token)
                                         .NoSync();
 
-        if (response is not null)
+        if (response is not null && _logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation("Created Azure Storage queue {Queue}", queueName);
 
         return queueClient;
@@ -78,8 +80,7 @@ public sealed class QueueClientUtil : IQueueClientUtil
 
     public ValueTask<QueueClient> Get(string queue, CancellationToken cancellationToken = default)
     {
-        string queueLowered = queue.ToLowerInvariantFast();
-        return _queueClients.Get(queueLowered, cancellationToken);
+        return _queueClients.Get(queue, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
